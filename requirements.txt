@@ -1,0 +1,6 @@
+colpali-engine==0.3.14
+transformers==5.0.0
+torch
+peft==0.18.0
+pillow
+tqdm
