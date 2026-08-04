@@ -71,6 +71,6 @@ def iter_doc_pages(images_dir: str | Path, doc_id: str) -> Iterator[tuple[int, I
             idx = int(f.stem.split("_")[1])
         except (IndexError, ValueError):
             continue
-        pages.append(idx)
-    for idx in sorted(pages):
-        yield idx, Image.open(d / f"page_{idx}.jpg").convert("RGB")
+        pages.append((idx, f))
+    for idx, f in sorted(pages):
+        yield idx, Image.open(f).convert("RGB")

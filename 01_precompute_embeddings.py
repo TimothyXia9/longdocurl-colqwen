@@ -54,10 +54,9 @@ def main():
             print(f"  跳过 {doc_id}: 未找到页面图片 ({args.images_dir}/{doc_id}/page_*.jpg)")
             n_skipped += 1
             continue
-        images = [img for _, img in pages]
         precompute_doc_embeddings(
             doc_id=doc_id,
-            images=images,
+            pages=pages,
             cache_dir=cache_dir,
             device=args.device,
         )

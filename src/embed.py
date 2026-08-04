@@ -50,12 +50,19 @@ def unload_model():
 
 def precompute_doc_embeddings(
     doc_id: str,
-    images: list[Image.Image],
+    pages: list[tuple[int, Image.Image]],
     cache_dir: str | Path,
     device: str = "cuda",
     force: bool = False,
 ) -> dict[int, torch.Tensor]:
-    """对单个文档的所有页面计算 patch embeddings 并缓存。假定 images[i] 对应 page_idx=i。"""
+    """对单个文档的所有页面计算 patch embeddings 并缓存。
+
+    pages: [(page_idx, image), ...]，page_idx 必须是从文件名解析出的真实
+    0-indexed 页码（见 src/dataset.py:iter_doc_pages），不能假定它等于
+    images 在列表里的位置——很多文档实际渲染出的页面图不连续（比如
+    total_pages=104 但只渲染出了 54 张，页码分散在 0~103 之间），
+    用位置当页码会把检索结果全部错位到不存在的页面上。
+    """
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
     cache_file = cache_dir / f"{doc_id}.pt"
@@ -66,15 +73,17 @@ def precompute_doc_embeddings(
     model, processor = _load_model(device)
     embeddings: dict[int, torch.Tensor] = {}
 
-    for start in range(0, len(images), BATCH_SIZE):
-        batch_imgs = images[start : start + BATCH_SIZE]
+    for start in range(0, len(pages), BATCH_SIZE):
+        batch = pages[start : start + BATCH_SIZE]
+        batch_idx = [idx for idx, _ in batch]
+        batch_imgs = [img for _, img in batch]
         batch_input = processor.process_images(batch_imgs).to(device)
 
         with torch.no_grad():
             batch_emb = model(**batch_input)  # [B, n_patches, dim]
 
-        for i, emb in enumerate(batch_emb):
-            embeddings[start + i] = emb.cpu().to(torch.bfloat16)
+        for idx, emb in zip(batch_idx, batch_emb):
+            embeddings[idx] = emb.cpu().to(torch.bfloat16)
 
         del batch_input, batch_emb
         torch.cuda.empty_cache()
